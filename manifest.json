@@ -1,0 +1,19 @@
+{
+  "name": "AR Apps",
+  "short_name": "AR Apps",
+  "description": "Experience AR and VR for free on any phone",
+  "start_url": "./?apps",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14101c",
+  "theme_color": "#1a1410",
+  "icons": [
+    {
+      "src": "20261220_140422.jpg",
+      "sizes": "1280x1280",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
