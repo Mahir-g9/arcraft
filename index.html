@@ -163,6 +163,7 @@
   // Add future apps here. Any app id not seen before gets a yellow NEW badge.
   var APPS=[{id:'minecraft',name:'Minecraft',
     icons:['https://mcasset.cloud/1.21.3/assets/minecraft/textures/block/grass_block_side.png','https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.3/assets/minecraft/textures/block/grass_block_side.png']}];
+  APPS.push({id:'wifi',name:'WiFi Map',icons:['data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect width="72" height="72" rx="16" fill="#2b4cc4"/><g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M12 28a34 34 0 0 1 48 0"/><path d="M21 38a21 21 0 0 1 30 0"/><path d="M30 48a8 8 0 0 1 12 0"/></g><circle cx="36" cy="57" r="4" fill="#fff"/></svg>')]});
   var KEY='arapps_seen';
   var seen=null;
   try{seen=JSON.parse(localStorage.getItem(KEY));}catch(e){}
@@ -181,13 +182,16 @@
       im.onerror=function(){i++;if(i<a.icons.length)im.src=a.icons[i];};
       b.appendChild(im);
       var n=document.createElement('div');n.className='nm';n.textContent=a.name;b.appendChild(n);
-      b.onclick=function(){if(seen.indexOf(a.id)===-1){seen.push(a.id);save();}history.pushState({},'','?apps/minecraft');show();};
+      b.onclick=function(){if(seen.indexOf(a.id)===-1){seen.push(a.id);save();}history.pushState({},'','?apps/'+a.id);show();};
       grid.appendChild(b);
     });
   }
   function isAppsUrl(){return /apps/i.test(location.search)||/apps\/?$/i.test(location.pathname);}
+  function isWifi(){return /apps\/wifi/i.test(location.search+location.pathname);}
   function isMc(){return /apps\/minecraft/i.test(location.search+location.pathname);}
   function show(){
+    if(isWifi()){L.classList.add('hidden');if(window.openWifiApp)window.openWifiApp();return;}
+    if(window.closeWifiApp)window.closeWifiApp();
     if(isMc()){L.classList.add('hidden');return;}
     L.classList.remove('hidden');
     var on=isAppsUrl();
@@ -206,6 +210,297 @@
   document.getElementById('start-screen').appendChild(bar);
   window.addEventListener('popstate',show);
   show();
+})();
+</script>
+<script>
+(function(){
+var CELL=1,EYE=1.35,STEP=0.7;
+var COL=['#1faa4b','#e8b500','#d6372f'];
+var LEG={ping:'Ping: green <40 ms (gaming) · yellow <90 · red 90+',jitter:'Jitter: green <10 ms (smooth) · yellow <30 · red 30+',speed:'Speed: green 25+ Mbps (movies/downloads) · yellow 8-25 · red <8'};
+var root,vid,cv,mapc,mctx,startEl,hudEl,stEl,bestEl,arEl,legEl,toastEl,noteEl,scanBtn,renderer,scene,camera,built=false,xrOK=false,tt=null;
+var ringGeo=new THREE.CircleGeometry(0.13,24).rotateX(-Math.PI/2);
+var S={gen:0,samples:new Map(),mode:null,sess:null,stream:null,closing:false};
+var _f=new THREE.Vector3(),_u=new THREE.Vector3(),zee=new THREE.Vector3(0,0,1),eul=new THREE.Euler(),q0=new THREE.Quaternion(),q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5));
+
+var CSS='#wf{position:fixed;inset:0;z-index:70;display:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}'+
+'#wf video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}'+
+'#wf-cv{position:absolute;inset:0;width:100%;height:100%}'+
+'#wf-start{position:absolute;inset:0;background:radial-gradient(ellipse at top,#1b2a4a,#0e1220 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;gap:12px;overflow:auto}'+
+'#wf-start h1{margin:0;font-size:30px}#wf-start p{margin:0;max-width:420px;color:#b9c3dc;font-size:15px;line-height:1.5}'+
+'.wf-b{border:0;border-radius:999px;padding:13px 26px;font:700 15px system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#7c5cff,#4f8cff);box-shadow:0 6px 18px rgba(79,140,255,.35);cursor:pointer}.wf-b.g{background:rgba(255,255,255,.16);box-shadow:none}'+
+'#wf-hud{position:absolute;inset:0;display:none;pointer-events:none}#wf-hud button,#wf-map{pointer-events:auto}'+
+'#wf-top{position:absolute;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}'+
+'#wf-left{display:flex;flex-direction:column;gap:8px;max-width:calc(100% - 160px)}'+
+'.wf-p{background:rgba(10,14,26,.78);border-radius:12px;padding:8px 11px;font-size:13px;line-height:1.35;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}'+
+'#wf-map{width:140px;height:140px;border-radius:12px;border:2px solid rgba(255,255,255,.55);background:rgba(10,14,26,.8);flex:0 0 auto}#wf-map.big{width:min(90vw,70vh);height:min(90vw,70vh)}'+
+'#wf-bot{position:absolute;left:0;right:0;bottom:0;padding:24px 10px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;background:linear-gradient(0deg,rgba(8,10,20,.88),rgba(8,10,20,0))}'+
+'.wf-row{display:flex;gap:8px}.wf-m{flex:1;border:2px solid rgba(255,255,255,.25);border-radius:12px;background:rgba(10,14,26,.75);color:#fff;padding:8px 4px;font:700 13px system-ui,sans-serif;cursor:pointer;line-height:1.2}'+
+'.wf-m small{display:block;font-weight:500;font-size:10px;opacity:.75;margin-top:2px}.wf-m.on{border-color:#4f8cff;background:#2a4a9a}'+
+'#wf-toast{position:absolute;top:42%;left:50%;transform:translateX(-50%);background:rgba(10,14,26,.9);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;max-width:80%}#wf-toast.show{opacity:1}'+
+'.lc-app img[src^="data:"]{image-rendering:auto}';
+
+function build(){
+ if(built)return;built=true;
+ var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
+ root=document.createElement('div');root.id='wf';
+ root.innerHTML='<video id="wf-v" autoplay playsinline muted></video><canvas id="wf-cv"></canvas>'+
+ '<div id="wf-start"><h1>WiFi Map</h1><p>Walk around slowly. At each spot (1 m grid) it measures real <b>ping</b>, <b>jitter</b> and <b>Wi-Fi download speed</b>, drops a coloured badge there in AR, and draws a live map. Green = great, yellow = OK, red = bad. Then go stand on the ★ best spot.</p><p>Browsers cannot read signal dB, so this measures what you actually get (more useful for gaming, movies and downloads). Each spot uses about 5-25 MB, so use it on Wi-Fi.</p><p id="wf-note"></p><button class="wf-b" id="wf-go">START SCAN</button><button class="wf-b g" id="wf-back0">&larr; APPS</button></div>'+
+ '<div id="wf-hud"><div id="wf-top"><div id="wf-left"><button class="wf-b g" id="wf-back" style="padding:8px 14px;font-size:12px;align-self:flex-start">&larr; APPS</button><div class="wf-p" id="wf-st"></div><div class="wf-p"><span id="wf-ar" style="display:inline-block;font-size:18px;vertical-align:middle">&uarr;</span> <span id="wf-best"></span></div><div class="wf-p" id="wf-leg" style="font-size:11px"></div></div><canvas id="wf-map"></canvas></div>'+
+ '<div id="wf-toast"></div><div id="wf-bot"><div class="wf-row"><button class="wf-m on" data-m="ping">PING<small>gaming</small></button><button class="wf-m" data-m="speed">SPEED<small>movies / downloads</small></button><button class="wf-m" data-m="jitter">JITTER<small>stability</small></button></div><div class="wf-row"><button class="wf-m" id="wf-scan">PAUSE SCAN</button><button class="wf-m" id="wf-clear">CLEAR MAP</button></div></div></div>';
+ document.body.appendChild(root);
+ var $=function(i){return document.getElementById(i)};
+ vid=$('wf-v');cv=$('wf-cv');mapc=$('wf-map');mctx=mapc.getContext('2d');startEl=$('wf-start');hudEl=$('wf-hud');stEl=$('wf-st');bestEl=$('wf-best');arEl=$('wf-ar');legEl=$('wf-leg');toastEl=$('wf-toast');noteEl=$('wf-note');scanBtn=$('wf-scan');
+ renderer=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true});
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0,0);
+ scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,0.05,100);
+ window.addEventListener('resize',function(){if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+ $('wf-go').onclick=begin;
+ $('wf-back0').onclick=$('wf-back').onclick=goApps;
+ mapc.onclick=function(){mapc.classList.toggle('big');drawMap();};
+ root.querySelectorAll('.wf-m[data-m]').forEach(function(b){b.onclick=function(){S.metric=b.dataset.m;root.querySelectorAll('.wf-m[data-m]').forEach(function(x){x.classList.toggle('on',x===b)});refreshAll();};});
+ scanBtn.onclick=function(){S.scan=!S.scan;scanBtn.textContent=S.scan?'PAUSE SCAN':'RESUME SCAN';updateHud();};
+ $('wf-clear').onclick=function(){clearSamples();toast('Map cleared');updateHud();};
+}
+function goApps(){history.pushState({},'','?apps');window.dispatchEvent(new PopStateEvent('popstate'));}
+function toast(m){toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){toastEl.classList.remove('show')},2200);}
+
+/* ---------- measuring ---------- */
+async function pingTest(n){
+ var t=[],lost=0;
+ for(var i=0;i<n+1;i++){
+  var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},1500),a=performance.now(),ok=true;
+  try{await fetch('https://www.gstatic.com/generate_204?'+Math.random(),{mode:'no-cors',cache:'no-store',signal:ctl.signal});}catch(e){ok=false;}
+  clearTimeout(to);var d=performance.now()-a;
+  if(i===0)continue; /* first request = DNS/TLS warm-up, discarded */
+  if(ok)t.push(d);else lost++;
+ }
+ if(!t.length)return{ping:null,jit:null,loss:1};
+ var so=t.slice().sort(function(x,y){return x-y}),j=0;
+ for(i=1;i<t.length;i++)j+=Math.abs(t[i]-t[i-1]);
+ return{ping:so[so.length>>1],jit:t.length>1?j/(t.length-1):0,loss:lost/n};
+}
+async function speedTest(ms){
+ var ctl=new AbortController(),T0=performance.now(),WARM=500,bytes=0,t0=0,tEnd=0;
+ async function one(){
+  var r=await fetch('https://speed.cloudflare.com/__down?bytes=25000000&r='+Math.random(),{signal:ctl.signal});
+  if(!r.ok||!r.body)throw 0;
+  var rd=r.body.getReader();
+  for(;;){var x=await rd.read();if(x.done)break;var n=performance.now();
+   if(n-T0>=WARM){if(!t0)t0=n;else bytes+=x.value.length;tEnd=n;}
+   if(n-T0>=ms){ctl.abort();break;}}
+ }
+ var jobs=[];for(var i=0;i<3;i++)jobs.push(one().catch(function(){}));
+ var guard=setTimeout(function(){ctl.abort()},ms+2500);
+ await Promise.all(jobs);clearTimeout(guard);
+ var dur=(tEnd-t0)/1000;
+ if(!t0||dur<0.3||bytes<=0)return null;
+ return bytes*8/dur/1e6;
+}
+async function measure(){
+ var g=S.gen;S.busy=true;S.p0=S.pos.clone();S.maxMove=0;updateHud();
+ var r=null;
+ try{var p=await pingTest(6);var m=await speedTest(2000);r={ping:p.ping,jit:p.jit,loss:p.loss,mbps:m};}catch(e){}
+ if(g!==S.gen)return;
+ S.busy=false;S.nextOK=performance.now()+300;
+ if(!r)return;
+ if(S.maxMove>1.2){toast('You moved - stand still ~3 s for each reading');S.nextOK=performance.now()+1500;return;}
+ addSample((S.p0.x+S.pos.x)/2,(S.p0.z+S.pos.z)/2,r);
+ S.last=r;
+}
+
+/* ---------- samples ---------- */
+function cellKey(x,z){return Math.round(x/CELL)+','+Math.round(z/CELL);}
+function v3(v,a,b){return v<a?0:v<b?1:2;}
+function grade(s,m){
+ if(m==='ping'){if(s.ping==null)return 2;var g=v3(s.ping,40,90);if(s.loss>=0.34)return 2;if(s.loss>0)g=Math.max(g,1);return g;}
+ if(m==='jitter')return s.jit==null?2:v3(s.jit,10,30);
+ return s.mbps==null?2:(s.mbps>=25?0:s.mbps>=8?1:2);
+}
+function label(s,m){
+ if(m==='ping')return s.ping==null?'\u2715':Math.round(s.ping)+'ms';
+ if(m==='jitter')return s.jit==null?'\u2715':Math.round(s.jit)+'ms';
+ return s.mbps==null?'\u2715':(s.mbps>=100?Math.round(s.mbps):s.mbps.toFixed(1))+'M';
+}
+function bestOf(m){
+ var b=null,bv=0;
+ S.samples.forEach(function(s){
+  var v=m==='ping'?s.ping:m==='jitter'?s.jit:s.mbps;
+  if(v==null||(m!=='speed'&&s.loss>=0.34))return;
+  var sc=m==='speed'?v:-v;
+  if(!b||sc>bv){b=s;bv=sc;}
+ });
+ return b;
+}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function drawBadge(s,best){
+ var g=s.cv.getContext('2d'),gr=grade(s,S.metric);
+ g.clearRect(0,0,160,80);g.fillStyle=COL[gr];rr(g,5,5,150,70,18);g.fill();
+ g.lineWidth=best?7:4;g.strokeStyle=best?'#fff':'rgba(0,0,0,.55)';g.stroke();
+ var t=(best?'\u2605 ':'')+label(s,S.metric),fs=40;
+ g.textAlign='center';g.textBaseline='middle';
+ do{g.font='bold '+fs+'px system-ui,sans-serif';fs-=3;}while(g.measureText(t).width>136&&fs>14);
+ g.fillStyle=gr===1?'#111':'#fff';g.fillText(t,80,42);
+ s.tex.needsUpdate=true;s.ring.material.color.set(COL[gr]);
+}
+function addSample(x,z,r){
+ var k=cellKey(x,z);if(S.samples.has(k))return;
+ var c=document.createElement('canvas');c.width=160;c.height=80;
+ var tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+ var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+ sp.scale.set(0.4,0.2,1);sp.position.set(x,S.floorY+0.32,z);
+ var ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthWrite:false}));
+ ring.position.set(x,S.floorY+0.01,z);
+ scene.add(sp,ring);
+ S.samples.set(k,{x:x,z:z,ping:r.ping,jit:r.jit,loss:r.loss,mbps:r.mbps,cv:c,tex:tex,sp:sp,ring:ring});
+ refreshAll();
+}
+function refreshAll(){var b=bestOf(S.metric);S.samples.forEach(function(s){drawBadge(s,s===b)});updateHud();drawMap();}
+function clearSamples(){S.samples.forEach(function(s){scene.remove(s.sp,s.ring);s.tex.dispose();s.sp.material.dispose();s.ring.material.dispose();});S.samples.clear();}
+
+/* ---------- HUD + map ---------- */
+function fmtAll(r){return (r.ping==null?'no reply':Math.round(r.ping)+' ms')+' · '+(r.mbps==null?'-':r.mbps.toFixed(0))+' Mbps';}
+function updateHud(){
+ if(!S.mode)return;
+ var n=S.samples.size,m=S.metric,line;
+ if(S.busy)line='Measuring... hold still';
+ else if(!S.scan)line='Paused · '+n+' spots';
+ else{line=(S.mode==='xr'?'AR tracking':'Gyro + step tracking')+' · '+n+' spots';if(S.last)line+=' · last '+fmtAll(S.last);}
+ stEl.textContent=line;legEl.textContent=LEG[m];
+ var b=bestOf(m);
+ if(!b){bestEl.textContent='Walk slowly; stop ~3 s at each spot';arEl.style.display='none';return;}
+ var dx=b.x-S.pos.x,dz=b.z-S.pos.z,d=Math.hypot(dx,dz);
+ if(d<0.8){bestEl.textContent='\u2605 You are at the best spot ('+label(b,m)+')';arEl.style.display='none';}
+ else{bestEl.textContent='\u2605 Best: '+label(b,m)+' · '+d.toFixed(1)+' m';arEl.style.display='inline-block';arEl.style.transform='rotate('+(Math.atan2(dx,-dz)-S.hd)+'rad)';}
+}
+function drawMap(){
+ if(!S.mode)return;
+ var w=mapc.clientWidth,h=mapc.clientHeight,d=Math.min(window.devicePixelRatio||1,2);if(!w)return;
+ if(mapc.width!==Math.round(w*d)){mapc.width=Math.round(w*d);mapc.height=Math.round(h*d);}
+ var g=mctx;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+ var mnx=S.pos.x,mxx=mnx,mnz=S.pos.z,mxz=mnz;
+ S.samples.forEach(function(s){mnx=Math.min(mnx,s.x);mxx=Math.max(mxx,s.x);mnz=Math.min(mnz,s.z);mxz=Math.max(mxz,s.z);});
+ var half=Math.max(2.5,(mxx-mnx)/2+CELL,(mxz-mnz)/2+CELL),sc=Math.min(w,h)/(2*half),cx=(mnx+mxx)/2,cz=(mnz+mxz)/2,cs=CELL*sc,b=bestOf(S.metric);
+ function X(x){return (x-cx)*sc+w/2}function Z(z){return (z-cz)*sc+h/2}
+ S.samples.forEach(function(s){
+  var gr=grade(s,S.metric);g.fillStyle=COL[gr];g.fillRect(X(s.x)-cs/2,Z(s.z)-cs/2,cs,cs);
+  if(s===b){g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(X(s.x)-cs/2+1,Z(s.z)-cs/2+1,cs-2,cs-2);}
+  if(cs>=22){g.fillStyle=gr===1?'#111':'#fff';g.font='bold '+Math.max(9,Math.min(15,cs*0.36))+'px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(label(s,S.metric),X(s.x),Z(s.z));}
+ });
+ g.save();g.translate(X(S.pos.x),Z(S.pos.z));g.rotate(S.hd);g.beginPath();g.moveTo(0,-9);g.lineTo(7,8);g.lineTo(0,4);g.lineTo(-7,8);g.closePath();g.fillStyle='#fff';g.fill();g.strokeStyle='#000';g.lineWidth=1.5;g.stroke();g.restore();
+}
+
+/* ---------- tracking ---------- */
+function setQ(a,b,g,sa){eul.set(b,a,-g,'YXZ');S.q.setFromEuler(eul);S.q.multiply(q1);S.q.multiply(q0.setFromAxisAngle(zee,-sa));}
+function onOri(e){if(e.alpha==null)return;var r=Math.PI/180;S.oa=e.alpha*r;S.ob=e.beta*r;S.og=e.gamma*r;S.ook=true;}
+function onScr(){S.sAng=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*Math.PI/180;}
+function onMotion(e){
+ var a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
+ var m=Math.sqrt(a.x*a.x+a.y*a.y+a.z*a.z);
+ S.gv+=(m-S.gv)*0.01;S.sm=S.sm*0.6+(m-S.gv)*0.4;
+ var now=performance.now();
+ if(S.prevS<1.0&&S.sm>=1.0&&now-S.lastStep>320){S.lastStep=now;S.pos.x+=S.hx*STEP;S.pos.z+=S.hz*STEP;}
+ S.prevS=S.sm;
+}
+function heading(){
+ _f.set(0,0,-1).applyQuaternion(S.q);
+ var h=_f;
+ if(Math.abs(_f.y)>0.75){_u.set(0,1,0).applyQuaternion(S.q);h=_f.y<0?_u:_u.negate();}
+ var l=Math.hypot(h.x,h.z);if(l>0.05){S.hx=h.x/l;S.hz=h.z/l;}
+ S.hd=Math.atan2(S.hx,-S.hz);
+}
+function tick(now){
+ S.hist.push({t:now,x:S.pos.x,z:S.pos.z});
+ while(S.hist.length&&now-S.hist[0].t>800)S.hist.shift();
+ if(S.busy){S.maxMove=Math.max(S.maxMove,Math.hypot(S.pos.x-S.p0.x,S.pos.z-S.p0.z));return;}
+ if(!S.scan||!S.tracked||S.floorY==null||now<S.nextOK)return;
+ var h=S.hist[0];
+ if(now-h.t>600&&Math.hypot(S.pos.x-h.x,S.pos.z-h.z)<0.25&&!S.samples.has(cellKey(S.pos.x,S.pos.z)))measure();
+}
+function loop(t,frame){
+ var now=performance.now();
+ if(S.mode==='xr'){
+  if(frame){
+   var rs=renderer.xr.getReferenceSpace(),pose=rs&&frame.getViewerPose(rs);
+   if(pose){var p=pose.transform.position,o=pose.transform.orientation;S.pos.set(p.x,p.y,p.z);S.q.set(o.x,o.y,o.z,o.w);S.tracked=true;if(S.floorY==null)S.floorY=p.y-EYE;}
+   else S.tracked=false;
+  }
+ }else if(S.mode==='fb'){
+  if(S.ook)setQ(S.oa,S.ob,S.og,S.sAng);
+  camera.position.copy(S.pos);camera.quaternion.copy(S.q);
+ }
+ heading();tick(now);
+ if(now-S.lastHud>250){S.lastHud=now;updateHud();drawMap();}
+ renderer.render(scene,camera);
+}
+
+/* ---------- session start / stop ---------- */
+function reset(){
+ clearSamples();
+ S.gen++;S.metric=S.metric||'ping';S.scan=true;S.busy=false;S.last=null;S.nextOK=0;S.floorY=null;S.tracked=false;S.closing=false;
+ S.pos=new THREE.Vector3();S.q=new THREE.Quaternion();S.hx=0;S.hz=-1;S.hd=0;S.hist=[];S.p0=new THREE.Vector3();S.maxMove=0;
+ S.ook=false;S.oa=S.ob=S.og=0;S.sAng=0;S.gv=9.8;S.sm=0;S.prevS=0;S.lastStep=0;S.lastHud=0;
+ scanBtn.textContent='PAUSE SCAN';
+}
+async function startXR(){
+ renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');
+ var sess=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local'],optionalFeatures:['dom-overlay'],domOverlay:{root:root}});
+ if(!sess.domOverlayState||sess.domOverlayState.type!=='screen'){await sess.end();renderer.xr.enabled=false;throw new Error('dom-overlay unsupported');}
+ await renderer.xr.setSession(sess);
+ sess.addEventListener('end',onXREnd);
+ S.sess=sess;S.mode='xr';vid.style.display='none';
+}
+async function startFallback(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('This browser has no camera access. Try Chrome or Safari over https.');
+ if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){
+  if(await DeviceOrientationEvent.requestPermission()!=='granted')throw new Error('Motion & orientation permission was denied.');
+  try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission();}catch(e){}
+ }
+ S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+ vid.srcObject=S.stream;await vid.play();vid.style.display='block';
+ window.addEventListener('deviceorientation',onOri);window.addEventListener('devicemotion',onMotion);window.addEventListener('orientationchange',onScr);onScr();
+ renderer.xr.enabled=false;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+ S.mode='fb';S.floorY=-EYE;S.tracked=true;
+ var g=S.gen;setTimeout(function(){if(g===S.gen&&!S.ook)toast('No motion-sensor data - position tracking unavailable');},2000);
+}
+async function begin(){
+ reset();startEl.style.display='none';
+ var ok=false;
+ if(xrOK){try{await startXR();ok=true;}catch(e){console.warn('[WiFi Map] XR failed, using fallback',e);}}
+ if(!ok){try{await startFallback();ok=true;}catch(e){stopAll();showStart(e&&e.message||'Could not start camera/sensors.');return;}}
+ var c=navigator.connection;
+ hudEl.style.display='block';updateHud();drawMap();
+ if(c&&c.type==='cellular')toast('You are on mobile data, not Wi-Fi!');
+ else toast(S.mode==='xr'?'AR tracking on. Walk slowly.':'Fallback mode: gyro + step counting (less precise).');
+ renderer.setAnimationLoop(loop);
+}
+function showStart(msg){startEl.style.display='flex';hudEl.style.display='none';noteEl.textContent=msg||'';}
+function onXREnd(){
+ renderer.xr.enabled=false;
+ if(S.closing){S.closing=false;return;}
+ S.sess=null;stopAll();showStart('AR session ended.');
+}
+function stopAll(){
+ S.gen++;S.busy=false;
+ if(renderer)renderer.setAnimationLoop(null);
+ window.removeEventListener('deviceorientation',onOri);window.removeEventListener('devicemotion',onMotion);window.removeEventListener('orientationchange',onScr);
+ if(S.stream){S.stream.getTracks().forEach(function(t){t.stop()});S.stream=null;}
+ if(vid){vid.style.display='none';vid.srcObject=null;}
+ var ss=S.sess;S.sess=null;if(ss){S.closing=true;try{ss.end();}catch(e){}}
+ if(built)clearSamples();
+ S.mode=null;
+ if(hudEl)hudEl.style.display='none';
+}
+window.openWifiApp=function(){
+ build();root.style.display='block';
+ if(!S.mode)showStart('');
+ if(navigator.xr&&navigator.xr.isSessionSupported){navigator.xr.isSessionSupported('immersive-ar').then(function(v){xrOK=!!v;if(!S.mode&&startEl.style.display!=='none'&&!noteEl.textContent)noteEl.textContent=xrOK?'Full AR tracking available on this device.':'Camera + gyroscope mode (steps are estimated).';}).catch(function(){xrOK=false;});}
+ else noteEl.textContent='Camera + gyroscope mode (steps are estimated).';
+};
+window.closeWifiApp=function(){
+ if(!built||root.style.display==='none')return;
+ stopAll();root.style.display='none';
+};
+if(/apps\/wifi/i.test(location.search+location.pathname))window.openWifiApp();
 })();
 </script>
 </body>
