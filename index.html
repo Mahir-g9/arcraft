@@ -237,7 +237,7 @@ var CSS='#wf{position:fixed;inset:0;z-index:70;display:none;font-family:system-u
 '.wf-row{display:flex;gap:8px}.wf-m{flex:1;border:2px solid rgba(255,255,255,.25);border-radius:12px;background:rgba(10,14,26,.75);color:#fff;padding:8px 4px;font:700 13px system-ui,sans-serif;cursor:pointer;line-height:1.2}'+
 '.wf-m small{display:block;font-weight:500;font-size:10px;opacity:.75;margin-top:2px}.wf-m.on{border-color:#4f8cff;background:#2a4a9a}'+
 '#wf-toast{position:absolute;top:42%;left:50%;transform:translateX(-50%);background:rgba(10,14,26,.9);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;max-width:80%}#wf-toast.show{opacity:1}'+
-'.lc-app img[src^="data:"]{image-rendering:auto}';
+'.lc-app img[src^="data:"]{image-rendering:auto}'+'body.wf-open #camera-feed,body.wf-open #three-canvas,body.wf-open #start-screen,body.wf-open .arc-settings-btn{display:none!important}';
 
 function build(){
  if(built)return;built=true;
@@ -364,7 +364,7 @@ function updateHud(){
  var n=S.samples.size,m=S.metric,line;
  if(S.busy)line='Measuring... hold still';
  else if(!S.scan)line='Paused · '+n+' spots';
- else{line=(S.mode==='xr'?'AR tracking':'Gyro + step tracking')+' · '+n+' spots';if(S.last)line+=' · last '+fmtAll(S.last);}
+ else{line=(S.mode==='xr'?'AR tracking':'Gyro + steps'+(S.xrErr?' (AR failed: '+S.xrErr+')':''))+' · '+n+' spots';if(S.last)line+=' · last '+fmtAll(S.last);}
  stEl.textContent=line;legEl.textContent=LEG[m];
  var b=bestOf(m);
  if(!b){bestEl.textContent='Walk slowly; stop ~3 s at each spot';arEl.style.display='none';return;}
@@ -451,7 +451,7 @@ function reset(){
 }
 async function startXR(){
  renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');
- var sess=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local'],optionalFeatures:['dom-overlay'],domOverlay:{root:root}});
+ var sess=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local'],optionalFeatures:['dom-overlay'],domOverlay:{root:document.body}});
  if(!sess.domOverlayState||sess.domOverlayState.type!=='screen'){await sess.end();renderer.xr.enabled=false;throw new Error('dom-overlay unsupported');}
  await renderer.xr.setSession(sess);
  sess.addEventListener('end',onXREnd);
@@ -471,14 +471,14 @@ async function startFallback(){
  var g=S.gen;setTimeout(function(){if(g===S.gen&&!S.ook)toast('No motion-sensor data - position tracking unavailable');},2000);
 }
 async function begin(){
- reset();startEl.style.display='none';
+ reset();S.xrErr='';startEl.style.display='none';
  var ok=false;
- if(xrOK){try{await startXR();ok=true;}catch(e){console.warn('[WiFi Map] XR failed, using fallback',e);}}
+ if(xrOK){try{await startXR();ok=true;}catch(e){S.xrErr=(e&&e.message)||String(e);console.warn('[WiFi Map] XR failed, using fallback',e);}}
  if(!ok){try{await startFallback();ok=true;}catch(e){stopAll();showStart(e&&e.message||'Could not start camera/sensors.');return;}}
  var c=navigator.connection;
  hudEl.style.display='block';updateHud();drawMap();
  if(c&&c.type==='cellular')toast('You are on mobile data, not Wi-Fi!');
- else toast(S.mode==='xr'?'AR tracking on. Walk slowly.':'Fallback mode: gyro + step counting (less precise).');
+ else toast(S.mode==='xr'?'AR tracking on. Walk slowly.':(xrOK?'AR failed: '+S.xrErr:'AR not supported here')+' - using gyro + steps');
  renderer.setAnimationLoop(loop);
 }
 function showStart(msg){startEl.style.display='flex';hudEl.style.display='none';noteEl.textContent=msg||'';}
@@ -499,12 +499,13 @@ function stopAll(){
  if(hudEl)hudEl.style.display='none';
 }
 window.openWifiApp=function(){
- build();root.style.display='block';
+ build();document.body.classList.add('wf-open');root.style.display='block';
  if(!S.mode)showStart('');
  if(navigator.xr&&navigator.xr.isSessionSupported){navigator.xr.isSessionSupported('immersive-ar').then(function(v){xrOK=!!v;if(!S.mode&&startEl.style.display!=='none'&&!noteEl.textContent)noteEl.textContent=xrOK?'Full AR tracking available on this device.':'Camera + gyroscope mode (steps are estimated).';}).catch(function(){xrOK=false;});}
  else noteEl.textContent='Camera + gyroscope mode (steps are estimated).';
 };
 window.closeWifiApp=function(){
+ document.body.classList.remove('wf-open');
  if(!built||root.style.display==='none')return;
  stopAll();root.style.display='none';
 };
