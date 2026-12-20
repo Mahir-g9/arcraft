@@ -4,13 +4,44 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#1a1410" />
-<title>AR Craft — Blocky AR Builder</title>
+<title>AR Apps — Experience VR for free on any phone</title>
+<meta name="description" content="AR Apps: experience AR and VR for free on any phone. Open My AR apps and play Minecraft-style AR Craft right in your browser." />
+<meta name="keywords" content="AR apps, VR apps, free AR, free VR, AR on phone, WebXR, browser AR, Minecraft AR, AR Craft" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Jersey+10&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css" />
+<style>
+#launcher{position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at top,#2a1f3d,#14101c 70%);color:#efe9d8;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:28px 18px;font-family:"Jersey 10","Press Start 2P",monospace;touch-action:pan-y}
+#launcher.hidden{display:none!important}
+#launcher h1{font-family:"Press Start 2P",monospace;font-size:24px;margin:40px 0 10px;text-align:center;line-height:1.4}
+#launcher h1 span{color:#6cad3f}
+#launcher .tag{font-size:19px;color:#cfc7b0;text-align:center;margin:0 0 26px}
+#launcher h2{font-family:"Press Start 2P",monospace;font-size:14px;margin:30px 0 18px;align-self:flex-start;width:100%;max-width:460px}
+.lc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:16px;width:100%;max-width:460px}
+.lc-app{position:relative;background:#3a3733;border:3px solid #2c2a27;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25),0 5px 0 rgba(0,0,0,.4);border-radius:4px;padding:16px 10px 12px;text-align:center;cursor:pointer;color:inherit;font-family:inherit}
+.lc-app:active{transform:translateY(2px)}
+.lc-app img{width:72px;height:72px;image-rendering:pixelated;display:block;margin:0 auto 10px}
+.lc-app .nm{font-family:"Press Start 2P",monospace;font-size:11px}
+.lc-badge{position:absolute;top:-8px;right:-8px;background:#ffd400;color:#000;font-family:"Press Start 2P",monospace;font-size:9px;padding:5px 7px;border:2px solid #000;border-radius:3px;transform:rotate(8deg)}
+.lc-btn{font-family:"Press Start 2P",monospace;font-size:13px;color:#efe9d8;background:linear-gradient(180deg,#b9b6ac,#8f8c81 55%,#4a4844);border:0;border-radius:3px;padding:16px 28px;box-shadow:inset 2px 2px 0 rgba(255,255,255,.35),inset -3px -3px 0 rgba(0,0,0,.55),0 3px 0 #000a;text-shadow:1px 1px 0 #000;cursor:pointer}
+.lc-back{align-self:flex-start;margin-bottom:6px;font-size:11px;padding:10px 14px}
+</style>
 </head>
 <body>
+  <div id="launcher">
+    <div id="lc-home" style="display:flex;flex-direction:column;align-items:center;width:100%">
+      <h1>AR <span>APPS</span></h1>
+      <p class="tag">Experience VR for free in any phone</p>
+      <button id="lc-apps-btn" class="lc-btn">&#9638; APPS</button>
+    </div>
+    <div id="lc-apps" style="display:none;flex-direction:column;align-items:center;width:100%">
+      <button id="lc-back" class="lc-btn lc-back">&larr; BACK</button>
+      <h2>My AR apps:</h2>
+      <div class="lc-grid" id="lc-grid"></div>
+    </div>
+  </div>
+
 
   <!-- Live camera feed (used directly as the AR background in fallback mode) -->
   <video id="camera-feed" autoplay playsinline muted></video>
@@ -127,6 +158,47 @@
   <!-- Three.js core (UMD build) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
   <script src="script.js"></script>
+<script>
+(function(){
+  // Add future apps here. Any app id not seen before gets a yellow NEW badge.
+  var APPS=[{id:'minecraft',name:'Minecraft',
+    icons:['https://mcasset.cloud/1.21.3/assets/minecraft/textures/block/grass_block_side.png','https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.21.3/assets/minecraft/textures/block/grass_block_side.png']}];
+  var KEY='arapps_seen';
+  var seen=null;
+  try{seen=JSON.parse(localStorage.getItem(KEY));}catch(e){}
+  var first=!Array.isArray(seen);
+  if(first)seen=APPS.map(function(a){return a.id;}); // first visit: existing apps are not "new"
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(seen));}catch(e){}}
+  save();
+  var L=document.getElementById('launcher'),home=document.getElementById('lc-home'),ap=document.getElementById('lc-apps'),grid=document.getElementById('lc-grid');
+  function build(){
+    grid.innerHTML='';
+    APPS.forEach(function(a){
+      var b=document.createElement('button');b.className='lc-app';
+      var isNew=seen.indexOf(a.id)===-1;
+      if(isNew){var g=document.createElement('div');g.className='lc-badge';g.textContent='NEW';b.appendChild(g);}
+      var im=document.createElement('img');var i=0;im.alt=a.name;im.src=a.icons[0];
+      im.onerror=function(){i++;if(i<a.icons.length)im.src=a.icons[i];};
+      b.appendChild(im);
+      var n=document.createElement('div');n.className='nm';n.textContent=a.name;b.appendChild(n);
+      b.onclick=function(){if(seen.indexOf(a.id)===-1){seen.push(a.id);save();}L.classList.add('hidden');};
+      grid.appendChild(b);
+    });
+  }
+  function isAppsUrl(){return /apps/i.test(location.search)||/apps\/?$/i.test(location.pathname);}
+  function show(){
+    L.classList.remove('hidden');
+    var on=isAppsUrl();
+    home.style.display=on?'none':'flex';
+    ap.style.display=on?'flex':'none';
+    if(on)build();
+  }
+  document.getElementById('lc-apps-btn').onclick=function(){history.pushState({},'','?apps');show();};
+  document.getElementById('lc-back').onclick=function(){history.pushState({},'',location.pathname);show();};
+  window.addEventListener('popstate',show);
+  show();
+})();
+</script>
 </body>
 </html>
   
