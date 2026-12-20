@@ -181,12 +181,14 @@
       im.onerror=function(){i++;if(i<a.icons.length)im.src=a.icons[i];};
       b.appendChild(im);
       var n=document.createElement('div');n.className='nm';n.textContent=a.name;b.appendChild(n);
-      b.onclick=function(){if(seen.indexOf(a.id)===-1){seen.push(a.id);save();}L.classList.add('hidden');};
+      b.onclick=function(){if(seen.indexOf(a.id)===-1){seen.push(a.id);save();}history.pushState({},'','?apps/minecraft');show();};
       grid.appendChild(b);
     });
   }
   function isAppsUrl(){return /apps/i.test(location.search)||/apps\/?$/i.test(location.pathname);}
+  function isMc(){return /apps\/minecraft/i.test(location.search+location.pathname);}
   function show(){
+    if(isMc()){L.classList.add('hidden');return;}
     L.classList.remove('hidden');
     var on=isAppsUrl();
     home.style.display=on?'none':'flex';
@@ -195,6 +197,13 @@
   }
   document.getElementById('lc-apps-btn').onclick=function(){history.pushState({},'','?apps');show();};
   document.getElementById('lc-back').onclick=function(){history.pushState({},'',location.pathname);show();};
+  var bar=document.createElement('div');
+  bar.style.cssText='position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;align-items:center;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:rgba(20,16,12,.92);border-top:3px solid #2c2a27;z-index:2';
+  function mk(t,fn){var x=document.createElement('button');x.className='chunky-btn';x.style.cssText='flex:1;max-width:150px;font-size:10px;padding:12px 6px';x.textContent=t;x.onclick=fn;bar.appendChild(x);}
+  mk('\u2699 SETTINGS',function(){var g=document.querySelector('.arc-settings-btn');if(g)g.click();});
+  mk('? HELP',function(){document.getElementById('help-modal').classList.remove('hidden');});
+  mk('\u2190 APPS',function(){history.pushState({},'','?apps');show();});
+  document.getElementById('start-screen').appendChild(bar);
   window.addEventListener('popstate',show);
   show();
 })();
