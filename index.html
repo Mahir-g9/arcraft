@@ -248,7 +248,7 @@ function build(){
  root.innerHTML='<video id="wf-v" autoplay playsinline muted></video><canvas id="wf-cv"></canvas>'+
  '<div id="wf-start"><h1>WiFi Map</h1><p>Walk around slowly. At each spot (1 m grid) it measures real <b>ping</b>, <b>jitter</b> and <b>Wi-Fi download speed</b>, drops a coloured badge there in AR, and draws a live map. Green = great, yellow = OK, red = bad. Then go stand on the ★ best spot.</p><p>Browsers cannot read signal dB, so this measures what you actually get (more useful for gaming, movies and downloads). Each spot uses about 5-25 MB, so use it on Wi-Fi.</p><p id="wf-note"></p><button class="wf-b" id="wf-go">START SCAN</button><button class="wf-b g" id="wf-back0">&larr; APPS</button></div>'+
  '<div id="wf-hud"><div id="wf-top"><div id="wf-left"><button class="wf-b g" id="wf-back" style="padding:8px 14px;font-size:12px;align-self:flex-start">&larr; APPS</button><div class="wf-p" id="wf-st"></div><div class="wf-p"><span id="wf-ar" style="display:inline-block;font-size:18px;vertical-align:middle">&uarr;</span> <span id="wf-best"></span></div><div class="wf-p" id="wf-leg" style="font-size:11px"></div></div><canvas id="wf-map"></canvas></div>'+
- '<div id="wf-toast"></div><div id="wf-bot"><div class="wf-row"><button class="wf-m on" data-m="ping">PING<small>gaming</small></button><button class="wf-m" data-m="speed">SPEED<small>movies / downloads</small></button><button class="wf-m" data-m="jitter">JITTER<small>stability</small></button></div><div class="wf-row"><button class="wf-m" id="wf-scan">PAUSE SCAN</button><button class="wf-m" id="wf-clear">CLEAR MAP</button></div></div></div>';
+ '<div id="wf-toast"></div><div id="wf-bot"><div class="wf-row"><button class="wf-m on" data-m="ping">PING<small>gaming</small></button><button class="wf-m" data-m="speed">SPEED<small>movies / downloads</small></button><button class="wf-m" data-m="jitter">JITTER<small>stability</small></button></div><div class="wf-row"><button class="wf-m on" id="wf-now" style="flex:1.4">SCAN HERE<small>measure now</small></button><button class="wf-m" id="wf-scan">AUTO: OFF</button><button class="wf-m" id="wf-clear">CLEAR MAP</button></div></div></div>';
  document.body.appendChild(root);
  var $=function(i){return document.getElementById(i)};
  vid=$('wf-v');cv=$('wf-cv');mapc=$('wf-map');mctx=mapc.getContext('2d');startEl=$('wf-start');hudEl=$('wf-hud');stEl=$('wf-st');bestEl=$('wf-best');arEl=$('wf-ar');legEl=$('wf-leg');toastEl=$('wf-toast');noteEl=$('wf-note');scanBtn=$('wf-scan');
@@ -263,7 +263,12 @@ function build(){
  $('wf-back0').onclick=$('wf-back').onclick=goApps;
  mapc.onclick=function(){mapc.classList.toggle('big');drawMap();};
  root.querySelectorAll('.wf-m[data-m]').forEach(function(b){b.onclick=function(){S.metric=b.dataset.m;root.querySelectorAll('.wf-m[data-m]').forEach(function(x){x.classList.toggle('on',x===b)});refreshAll();};});
- scanBtn.onclick=function(){S.scan=!S.scan;scanBtn.textContent=S.scan?'PAUSE SCAN':'RESUME SCAN';updateHud();};
+ scanBtn.onclick=function(){S.scan=!S.scan;scanBtn.textContent=S.scan?'AUTO: ON':'AUTO: OFF';updateHud();};
+ $('wf-now').onclick=function(){
+  if(!S.mode||S.busy){toast(S.busy?'Already measuring...':'Start the scan first');return;}
+  if(!S.tracked||S.floorY==null){toast('Waiting for tracking - point at the floor');return;}
+  toast('Measuring - hold still ~3 s');measure(true);
+ };
  $('wf-clear').onclick=function(){clearSamples();S.trail=[];S.nseg=0;S.segGr=[];trailGeo.setDrawRange(0,0);toast('Map cleared');updateHud();};
 }
 function goApps(){history.pushState({},'','?apps');window.dispatchEvent(new PopStateEvent('popstate'));}
@@ -301,7 +306,7 @@ async function speedTest(ms){
  if(!t0||dur<0.3||bytes<=0)return null;
  return bytes*8/dur/1e6;
 }
-async function measure(){
+async function measure(force){
  var g=S.gen;S.busy=true;S.p0=S.pos.clone();S.maxMove=0;updateHud();
  var r=null;
  try{var p=await pingTest(6);var m=await speedTest(2000);r={ping:p.ping,jit:p.jit,loss:p.loss,mbps:m};}catch(e){}
@@ -309,7 +314,10 @@ async function measure(){
  S.busy=false;S.nextOK=performance.now()+300;
  if(!r)return;
  if(S.maxMove>1.2){toast('You moved - stand still ~3 s for each reading');S.nextOK=performance.now()+1500;return;}
- addSample((S.p0.x+S.pos.x)/2,(S.p0.z+S.pos.z)/2,r);
+ var mx=(S.p0.x+S.pos.x)/2,mz=(S.p0.z+S.pos.z)/2;
+ if(force){var ok=cellKey(mx,mz),old=S.samples.get(ok);if(old){(typeof world!=='undefined'&&world||scene).remove(old.sp,old.ring);old.tex.dispose();old.sp.material.dispose();old.ring.material.dispose();S.samples.delete(ok);}}
+ addSample(mx,mz,r);
+ if(force)toast('Saved: '+fmtAll(r));
  S.last=r;
 }
 
@@ -368,11 +376,11 @@ function updateHud(){
  if(!S.mode)return;
  var n=S.samples.size,m=S.metric,line;
  if(S.busy)line='Measuring... hold still';
- else if(!S.scan)line='Paused · '+n+' spots';
+ else if(!S.scan)line='Auto-scan off · '+n+' spots';
  else{line=(S.mode==='xr'?(S.anchor?'AR tracking + anchor':'AR tracking'):'Gyro + steps'+(S.xrErr?' (AR failed: '+S.xrErr+')':''))+' · '+n+' spots';if(S.last)line+=' · last '+fmtAll(S.last);}
  stEl.textContent=line;legEl.textContent=LEG[m];
  var b=bestOf(m);
- if(!b){bestEl.textContent='Walk slowly; stop ~3 s at each spot';arEl.style.display='none';return;}
+ if(!b){bestEl.textContent=(S.scan?'Walk slowly; stop ~3 s at each spot':'Tap SCAN HERE to take a reading');arEl.style.display='none';return;}
  var dx=b.x-S.pos.x,dz=b.z-S.pos.z,d=Math.hypot(dx,dz);
  if(d<0.8){bestEl.textContent='\u2605 You are at the best spot ('+label(b,m)+')';arEl.style.display='none';}
  else{bestEl.textContent='\u2605 Best: '+label(b,m)+' · '+d.toFixed(1)+' m';arEl.style.display='inline-block';arEl.style.transform='rotate('+(Math.atan2(dx,-dz)-S.hd)+'rad)';}
@@ -509,10 +517,10 @@ function loop(t,frame){
 /* ---------- session start / stop ---------- */
 function reset(){
  clearSamples();
- S.gen++;S.metric=S.metric||'ping';S.scan=true;S.busy=false;S.last=null;S.nextOK=0;S.floorY=null;S.tracked=false;S.closing=false;
+ S.gen++;S.metric=S.metric||'ping';S.scan=false;S.busy=false;S.last=null;S.nextOK=0;S.floorY=null;S.tracked=false;S.closing=false;
  S.pos=new THREE.Vector3();S.q=new THREE.Quaternion();S.hx=0;S.hz=-1;S.hd=0;S.hist=[];S.p0=new THREE.Vector3();S.maxMove=0;
  S.ook=false;S.oa=S.ob=S.og=0;S.M=new THREE.Matrix4();S.anchor=null;S.anchorReq=false;S.A0inv=null;S.lostAt=0;world.matrix.identity();world.matrixWorldNeedsUpdate=true;S.trail=[];S.nseg=0;S.segGr=[];trailGeo.setDrawRange(0,0);S.sAng=0;S.gv=9.8;S.sm=0;S.prevS=0;S.lastStep=0;S.lastHud=0;
- scanBtn.textContent='PAUSE SCAN';
+ scanBtn.textContent='AUTO: OFF';
 }
 async function startXR(){
  renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');
