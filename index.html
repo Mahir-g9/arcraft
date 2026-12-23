@@ -637,12 +637,12 @@ if(/apps\/wifi/i.test(location.search+location.pathname))window.openWifiApp();
 </script>
 <script>
 (function(){
-var VER='2.1.0';
+var VER='2.1.1';
 var $=function(i){return document.getElementById(i);};
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
 function ic(n){return '<i class="fa-solid fa-'+n+'"></i>';}
 var KEY='arcraft_cfg_v2';
-var DEF={onlineTex:true,mobs:true,reach:6,tips:true,banner:true,btnSize:'m',btnSide:'right',crossSize:'m',hold:true,haptics:true,outline:true,renderScale:'m',shadows:true,fov:65,sfx:true,vol:70,uiScale:100,reduceMotion:false,storage:'idb',folderName:'',autosave:15,blockSize:'tiny',walkSpeed:3,viewDist:3};
+var DEF={onlineTex:true,mobs:true,reach:6,tips:true,banner:true,btnSize:'m',btnSide:'right',crossSize:'m',hold:true,haptics:true,outline:true,renderScale:'m',shadows:true,fov:65,sfx:true,vol:70,uiScale:100,reduceMotion:false,storage:'idb',folderName:'',autosave:15,blockSize:'tiny',walkSpeed:3,viewDist:3,ctlJoy:true,ctlJump:true,ctlDown:true,joySize:112,btnSz:56,ctlAlpha:100,layout:{}};
 var cfg=Object.assign({},DEF);
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
 function saveCfg(){try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}}
@@ -721,7 +721,7 @@ var chunks=new Map(),RMI={},TMATS=null,queue=[],stT=0;
 function strHash(t){var h=5381;for(var i=0;i<t.length;i++)h=(Math.imul(h,33)+t.charCodeAt(i))|0;return h;}
 function rh(x,z,sd){var n=(Math.imul(x,374761393)+Math.imul(z,668265263)+Math.imul(sd,1274126177))|0;n=Math.imul(n^(n>>>13),1274126177);n^=n>>>16;return (n>>>0)/4294967296;}
 function vn(x,z,sd){var xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi,u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf),a=rh(xi,zi,sd),b=rh(xi+1,zi,sd),c=rh(xi,zi+1,sd),d=rh(xi+1,zi+1,sd);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
-function GEN(m){return {flat:!!m.flat,feat:!!m.feat,seed:strHash(String(m.seed||'default'))};}
+function GEN(m){return {flat:!!m.flat,feat:!!m.feat,empty:!m.feat&&!!m.inf,seed:strHash(String(m.seed||'default'))};}
 function Hh(g,x,z){if(g.flat)return 0;var n=vn(x/9,z/9,g.seed)*0.7+vn(x/4,z/4,g.seed+1)*0.3;return Math.max(0,Math.round(n*8-1));}
 function cave(g,x,y,z){return vn(x/5+y*0.31,z/5-y*0.23,g.seed+33)>0.76&&vn(x/3-y*0.4,z/3+y*0.17,g.seed+34)>0.5;}
 var FACES=[
@@ -808,7 +808,7 @@ function cellId(x,y,z){var e=occupied.get(x+','+y+','+z);if(e)return e.typeId;va
 function surfY(ix,iz,from,minY){for(var y=from;y>=minY;y--){var id=cellId(ix,y,iz);if(id&&!SOFT[id])return y+0.5;}return null;}
 function groundAt(ix,iz,ref){var f=Math.floor(ref+0.51);return surfY(ix,iz,f,f-16);}
 function topY(ix,iz,from){return surfY(ix,iz,from,YMIN-2);}
-function spawnGround(){var y=topY(0,0,YMAX);return y===null?0.5:y;}
+function spawnGround(){if(cur&&cur.g&&cur.g.empty)return 0.5;var y=topY(0,0,YMAX);return y===null?0.5:y;}
 function setRM(list){RM={};RMI={};(list||[]).forEach(function(k){RM[k]=1;var p=k.split(',').map(Number),ck=Math.floor(p[0]/CS)+','+Math.floor(p[2]/CS);(RMI[ck]=RMI[ck]||[]).push(p);});}
 function rebuildChunk(c){
  if(c.mesh){c.parent.remove(c.mesh);c.mesh.geometry.dispose();c.mesh=null;}
@@ -828,7 +828,7 @@ function removeTerrain(x,y,z,batch){
  return TERR[v];
 }
 function loadChunk(cx,cz){
- var k=cx+','+cz;if(chunks.has(k)||!cur||!cur.g)return;
+ var k=cx+','+cz;if(chunks.has(k)||!cur||!cur.g||cur.g.empty)return;
  var c=fillVox(cur.g,cx,cz);c.parent=worldRoot;c.mesh=meshVox(c);
  if(c.mesh)worldRoot.add(c.mesh);
  chunks.set(k,c);spawnChunkAnimals(c);
@@ -936,7 +936,7 @@ function thumbWorld(m,d){
  var c=document.createElement('canvas');c.width=160;c.height=96;
  var g=c.getContext('2d');g.fillStyle='#0b1a3a';g.fillRect(0,0,160,96);
  var gg=GEN(m),gc=avgCol('grass'),sc=avgCol('sand'),x,z,h,i;
- for(x=-40;x<40;x++)for(z=-24;z<24;z++){
+ for(x=-40;x<40&&!gg.empty;x++)for(z=-24;z<24;z++){
   h=Hh(gg,x,z);g.fillStyle=(h<=1&&!gg.flat)?sc:gc;g.fillRect((x+40)*2,(z+24)*2,2,2);
   var sh=Math.max(0,Math.min(0.5,(7-h)*0.07));if(sh>0){g.fillStyle='rgba(0,0,0,'+sh+')';g.fillRect((x+40)*2,(z+24)*2,2,2);}
   if(gg.feat&&!gg.flat&&h>1&&rh(x,z,gg.seed+7)<0.022&&!(Math.abs(x)<3&&Math.abs(z)<3)){g.fillStyle='#2d6a2d';g.fillRect((x+40)*2-1,(z+24)*2-1,4,4);}
@@ -1021,7 +1021,7 @@ function dSpd(){return cur?({easy:0.7,normal:1,hard:1.5,peaceful:1}[cur.diff]||1
 var _sz=spawnZombieAt;spawnZombieAt=function(x,z){var n=zombies.length;_sz(x,z);if(zombies.length>n)zombies[zombies.length-1].hp=dHp();};
 var _uz=updateZombies;updateZombies=function(dt){
  _uz(dt*dSpd());
- zombies.forEach(function(z){var t=topY(Math.round(z.group.position.x/GRID),Math.round(z.group.position.z/GRID),YMAX);if(t!==null)z.group.position.y=t*GRID+Math.sin(z.bobT)*GRID*0.06;});
+ zombies.forEach(function(z){var t=topY(Math.round(z.group.position.x/GRID),Math.round(z.group.position.z/GRID),YMAX);if(t===null&&cur&&cur.g&&cur.g.empty)t=0.5;if(t!==null)z.group.position.y=t*GRID+Math.sin(z.bobT)*GRID*0.06;});
  updAnimals(dt);
 };
 var _uo=updateAimOutline;updateAimOutline=function(){_uo();if(!cfg.outline)aimOutline.visible=false;};
@@ -1066,7 +1066,7 @@ function tick(){
  var md=mode(),lc=worldRootLocalOfCamera();
  if(imm()){
   var ix=Math.round(lc.x/GRID),iz=Math.round(lc.z/GRID),tg=groundAt(ix,iz,P.gS);
-  if(tg===null)tg=P.gS;
+  if(tg===null)tg=(cur.g&&cur.g.empty)?0.5:P.gS;
   P.gS+=(tg-P.gS)*Math.min(1,dt*12);
   var vy=(P.up?1:0)-(P.dn?1:0),flying=(md==='spectator')||P.fly;
   if(flying){
@@ -1124,7 +1124,11 @@ function infTarget(){
   var zh=raycaster.intersectObjects(zombies.map(function(z){return z.hitMesh;}),false);
   if(zh.length&&zh[0].distance<blockDist&&zh[0].object.userData.isZombieHitbox)target={mode:'zombie',zombieId:zh[0].object.userData.zombieId};
  }
- currentTarget=target;updateAimOutline();
+ if(cur.g&&cur.g.empty&&_dv.y<0&&(!target||target.mode!=='zombie')){
+ var tp=(0.5-_o.y)/_dv.y;
+ if(tp>0&&tp<=maxT&&(!hit||tp<hit.t))target={mode:'ground',placeCell:{ix:Math.round(_o.x+_dv.x*tp),iy:1,iz:Math.round(_o.z+_dv.z*tp)}};
+}
+currentTarget=target;updateAimOutline();
 }
 function doPlaceInf(){
  if(!worldPlaced){toast('Place the world first');return;}
@@ -1159,9 +1163,70 @@ function refreshHud(){
  var m=mode(),on=!!cur&&worldPlaced,b=document.body.classList;
  b.toggle('mc-spec',on&&m==='spectator');
  $('mc-move').style.display=(on&&imm())?'flex':'none';
- $('mc-dn').style.display=(m==='spectator'||P.fly)?'flex':'none';
+ $('mc-dn').style.display=(cfg.ctlDown&&(m==='spectator'||P.fly))?'flex':'none';
  $('mc-vit').style.display=(on&&(m==='survival'||m==='adventure'))?'flex':'none';
  $('mc-clog').style.display=on?'block':'none';
+}
+
+/* ---------- control layout ---------- */
+var LAYDEF={joy:[0.03,0.13],up:[0.34,0.13],dn:[0.34,0.22]};
+var LAYK=[['joy','Joystick'],['up','Jump / Up'],['dn','Down']];
+function layPos(k){var l=cfg.layout&&cfg.layout[k];return l||LAYDEF[k];}
+function insetB(){var d=document.createElement('div');d.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom);visibility:hidden';document.body.appendChild(d);var h=d.offsetHeight;d.remove();return h;}
+function applyLayout(){
+ var W=window.innerWidth,VHt=window.innerHeight;
+ [['joy','mc-joy'],['up','mc-up'],['dn','mc-dn']].forEach(function(a){
+  var e=$(a[1]),pp=layPos(a[0]);if(!e)return;
+  e.style.left=Math.round(pp[0]*W)+'px';e.style.right='auto';e.style.top='auto';
+  e.style.bottom='calc(env(safe-area-inset-bottom) + '+Math.round(pp[1]*VHt)+'px)';
+ });
+ var r=document.documentElement.style;r.setProperty('--joy',cfg.joySize+'px');r.setProperty('--jb',cfg.btnSz+'px');
+ var mv=$('mc-move');if(mv)mv.style.opacity=String(cfg.ctlAlpha/100);
+ document.body.classList.toggle('mc-nojoy',!cfg.ctlJoy);document.body.classList.toggle('mc-nojump',!cfg.ctlJump);
+}
+var _acfg=applyCfg;applyCfg=function(){_acfg();applyLayout();refreshHud();};
+window.addEventListener('resize',applyLayout);
+function ghostSize(k){return k==='joy'?cfg.joySize:cfg.btnSz;}
+function placeGhost(k){
+ var g=$('lg-'+k),pp=layPos(k),sz=ghostSize(k);if(!g)return;
+ g.style.width=sz+'px';g.style.height=sz+'px';g.style.borderRadius=k==='joy'?'50%':'0';
+ g.style.left=Math.round(pp[0]*window.innerWidth)+'px';
+ g.style.bottom='calc(env(safe-area-inset-bottom) + '+Math.round(pp[1]*window.innerHeight)+'px)';
+}
+function openLayout(){
+ var ov=$('mc-lay');
+ if(!ov){
+  ov=el('div','mc-ov');ov.id='mc-lay';
+  ov.innerHTML='<div class="mc-note" style="position:fixed;top:calc(14px + env(safe-area-inset-top));left:0;right:0;text-align:center;z-index:67;pointer-events:none">Drag the controls where you want them</div><div style="position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;z-index:67"><button class="mcb green" id="lay-done">Done</button><button class="mcb" id="lay-reset">Reset</button></div>';
+  document.body.appendChild(ov);
+  LAYK.forEach(function(a){
+   var k=a[0],g=el('div','mc-ghost',a[1]);g.id='lg-'+k;ov.appendChild(g);
+   var dx=0,dy=0,drag=false;
+   g.addEventListener('pointerdown',function(e){drag=true;try{g.setPointerCapture(e.pointerId);}catch(x){}var r=g.getBoundingClientRect();dx=e.clientX-r.left;dy=e.clientY-r.bottom;e.preventDefault();});
+   g.addEventListener('pointermove',function(e){
+    if(!drag)return;
+    var W=window.innerWidth,VHt=window.innerHeight,sz=ghostSize(k);
+    var left=Math.max(0,Math.min(W-sz,e.clientX-dx)),bottom=Math.max(0,Math.min(VHt-sz,VHt-(e.clientY-dy)-insetB()));
+    cfg.layout=Object.assign({},cfg.layout);cfg.layout[k]=[left/W,bottom/VHt];placeGhost(k);applyLayout();
+   });
+   function end(){if(drag){drag=false;saveCfg();}}
+   g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
+  });
+  $('lay-done').onclick=function(){ov.classList.remove('on');openSettings();};
+  $('lay-reset').onclick=function(){cfg.layout={};saveCfg();applyLayout();LAYK.forEach(function(a){placeGhost(a[0]);});};
+ }
+ closeSettings();LAYK.forEach(function(a){placeGhost(a[0]);});ov.classList.add('on');
+}
+function CTLSEC(p){
+ p.appendChild(togCtl('Joystick','Walk around in Big blocks mode',cg('ctlJoy'),cs('ctlJoy')));
+ p.appendChild(togCtl('Jump / Up button','Jump, fly up (double-tap in Creative) and Up in Spectator',cg('ctlJump'),cs('ctlJump')));
+ p.appendChild(togCtl('Down button','Shown while flying',cg('ctlDown'),cs('ctlDown')));
+ p.appendChild(rangeCtl('Joystick size',80,180,4,cg('joySize'),cs('joySize'),function(v){return Math.round(v)+' px';}));
+ p.appendChild(rangeCtl('Button size',44,90,2,cg('btnSz'),cs('btnSz'),function(v){return Math.round(v)+' px';}));
+ p.appendChild(rangeCtl('Control opacity',30,100,5,cg('ctlAlpha'),cs('ctlAlpha'),function(v){return Math.round(v)+'%';}));
+ var b=el('button','mcb green','Edit layout (drag controls)');b.style.margin='12px 14px 4px';b.onclick=openLayout;p.appendChild(b);
+ var r=el('button','mcb','Reset layout');r.style.margin='8px 14px 12px';r.onclick=function(){cfg.layout={};saveCfg();applyLayout();say('Layout reset');};p.appendChild(r);
+ p.appendChild(el('div','mc-note','The joystick and Jump / Up / Down buttons appear when Block size is Big. In the other sizes you move by walking.'));
 }
 
 /* ---------- chat ---------- */
@@ -1261,6 +1326,7 @@ var SECS=[
  p.appendChild(segCtl('Block size',BS_OPTS,cg('blockSize'),cs('blockSize'),BS_D));
  if(!cur)p.appendChild(el('div','mc-note','Game mode, difficulty and time of day appear here while you are inside a world.'));
 }],
+['Controls',CTLSEC],
 ['Touch',function(p){
  p.appendChild(segCtl('Action button size',[['s','Small'],['m','Medium'],['l','Large']],cg('btnSize'),cs('btnSize')));
  p.appendChild(segCtl('Action button side',[['right','Right'],['left','Left']],cg('btnSide'),cs('btnSide')));
@@ -1398,16 +1464,16 @@ function formScreen(meta,isNew){
  }
  function tabWorld(b){
   if(isNew){
-   b.appendChild(segCtl('World type',[['gen','Generated'],['flat','Flat']],function(){return f.flat?'flat':'gen';},function(v){f.flat=(v==='flat');updPrev();},{gen:'Infinite hills made from the seed. They appear in your room and you start on the grass.',flat:'An infinite flat grass world.'}));
+   b.appendChild(segCtl('World type',[['gen','Generated'],['flat','Flat']],function(){return f.flat?'flat':'gen';},function(v){f.flat=(v==='flat');updPrev();},{gen:'Infinite hills made from the seed. They appear in your room and you start on the grass.',flat:'An infinite flat grass world (needs Generate world on).'}));
    var seedRow=textCtl('Seed',function(){return f.seed;},function(v){f.seed=v;},'Random'),inp=seedRow.querySelector('input');
    inp.disabled=!f.feat;seedRow.style.opacity=f.feat?'1':'0.5';
    inp.addEventListener('change',updPrev);
-   b.appendChild(togCtl('Generate trees and animals','On: trees, animals and caves use the seed. Off: the seed box is disabled.',function(){return f.feat;},function(v){f.feat=v;inp.disabled=!v;seedRow.style.opacity=v?'1':'0.5';updPrev();}));
+   b.appendChild(togCtl('Generate world','On: terrain, caves, trees and animals come from the seed. Off: a completely empty world where only blocks you place exist, and the seed box is disabled.',function(){return f.feat;},function(v){f.feat=v;inp.disabled=!v;seedRow.style.opacity=v?'1':'0.5';updPrev();}));
    b.appendChild(seedRow);
    b.appendChild(el('div','mc-note','The world is infinite and loads in chunks around you. These settings are fixed once the world is created. Only the blocks you place or break are saved.'));
   }else{
    var r=el('div','mc-row');r.appendChild(el('div','mc-rl','World type'));
-   r.appendChild(el('div','mc-sub',meta.inf?((meta.flat?'Infinite flat':'Infinite generated')+(meta.feat?' - seed '+meta.seed+', trees and animals on':' - trees and animals off')):'Older finite world (made before infinite worlds)'));
+   r.appendChild(el('div','mc-sub',meta.inf?(meta.feat?((meta.flat?'Infinite flat':'Infinite generated')+' - seed '+meta.seed+', trees and animals on'):'Infinite empty world - nothing is generated, only blocks you place'):'Older finite world (made before infinite worlds)'));
    b.appendChild(r);
    b.appendChild(el('div','mc-note','World type, seed and trees/animals cannot be changed after creation.'));
   }
@@ -1543,7 +1609,15 @@ var CSS=[
 'body.mc-side-left #action-buttons{right:auto;left:16px}',
 'body.mc-cs-s #crosshair{width:26px;height:26px}body.mc-cs-l #crosshair{width:60px;height:60px}',
 'body.mc-notips #toast{display:none}body.mc-nobanner #mode-banner{display:none}',
-'body.mc-reduce *{transition:none!important;animation:none!important}'
+'body.mc-reduce *{transition:none!important;animation:none!important}',
+'#mc-move{position:fixed;left:0;top:0;right:0;bottom:0;display:none;pointer-events:none;z-index:25}',
+'#mc-move>*{pointer-events:auto;position:fixed}',
+'#mc-joy{width:var(--joy,112px);height:var(--joy,112px)}',
+'#mc-knob{width:41%;height:41%;margin:-20.5% 0 0 -20.5%}',
+'#mc-up,#mc-dn{width:var(--jb,56px);height:var(--jb,56px)}',
+'body.mc-nojoy #mc-joy,body.mc-nojump #mc-up{display:none!important}',
+'#mc-lay{background:rgba(0,0,0,.45);z-index:65}',
+'.mc-ghost{position:fixed;z-index:66;display:flex;align-items:center;justify-content:center;border:3px dashed #fff;background:rgba(60,133,39,.6);color:#fff;touch-action:none;text-align:center;font-size:.7em;box-sizing:border-box}'
 ].join('');
 
 /* ---------- build + init ---------- */
@@ -1571,7 +1645,7 @@ function buildUI(){
  vit.innerHTML='<div id="mc-hearts">'+new Array(11).join(ic('heart'))+'</div><div id="mc-food">'+new Array(11).join(ic('drumstick-bite'))+'</div>';
  document.body.appendChild(vit);
  var mv=el('div');mv.id='mc-move';
- mv.innerHTML='<div id="mc-joy"><div id="mc-knob"></div></div><div id="mc-mbtn"><button class="mc-gbtn" id="mc-up">'+ic('arrow-up')+'</button><button class="mc-gbtn" id="mc-dn" style="display:none">'+ic('arrow-down')+'</button></div>';
+ mv.innerHTML='<div id="mc-joy"><div id="mc-knob"></div></div><button class="mc-gbtn" id="mc-up">'+ic('arrow-up')+'</button><button class="mc-gbtn" id="mc-dn" style="display:none">'+ic('arrow-down')+'</button>';
  document.body.appendChild(mv);
 
  $('mc-play').onclick=async function(){try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}await prepStore(true);await showWorlds();go('worlds');};
