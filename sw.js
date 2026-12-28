@@ -1,4 +1,4 @@
-const CACHE='arapps-v3';
+const CACHE='arapps-v4';
 const SHELL=['./','./index.html','./vr.html','./script.js','./style.css','./manifest.json','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{
  e.waitUntil(caches.open(CACHE).then(c=>Promise.allSettled(SHELL.map(u=>c.add(u)))).then(()=>self.skipWaiting()));

@@ -28,6 +28,7 @@
 .lc-back{align-self:flex-start;margin-bottom:6px;font-size:11px;padding:10px 14px}
 </style>
 <link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icon-192.png" />
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 </head>
@@ -160,7 +161,7 @@
 
   <!-- Three.js core (UMD build) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
-  <script src="script.js"></script>
+  <script src="script.js?v=4"></script>
 <script>
 (function(){
   // Add future apps here. Any app id not seen before gets a yellow NEW badge.
@@ -217,6 +218,7 @@
 })();
 </script>
 <script>
+if(window.THREE){
 (function(){
 var CELL=1,EYE=1.35,STEP=0.7;
 var COL=['#2e9e5b','#d9a21b','#cf4a42'];
@@ -584,8 +586,10 @@ async function startXR(){
 async function startFallback(){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('This browser has no camera access. Try Chrome or Safari over https.');
  if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){
-  if(await DeviceOrientationEvent.requestPermission()!=='granted')throw new Error('Motion & orientation permission was denied.');
-  try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission();}catch(e){}
+  try{
+   if(await DeviceOrientationEvent.requestPermission()!=='granted')console.warn('[WiFi Map] Motion permission was denied.');
+   if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission();
+  }catch(e){console.warn('[WiFi Map] Motion permission request failed.',e);}
  }
  S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
  vid.srcObject=S.stream;await vid.play();vid.style.display='block';
@@ -635,8 +639,10 @@ window.closeWifiApp=function(){
 };
 if(/apps\/wifi/i.test(location.search+location.pathname))window.openWifiApp();
 })();
+}
 </script>
 <script>
+if(window.THREE){
 (function(){
 var VER='2.1.1';
 var $=function(i){return document.getElementById(i);};
@@ -1733,6 +1739,7 @@ try{
  var a=$('mc-css'),b=$('mc');if(a)a.remove();if(b)b.remove();
 }
 })();
+}
 </script>
 </body>
 </html>

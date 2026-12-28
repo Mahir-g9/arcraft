@@ -17,6 +17,8 @@
    an in-game Settings menu (online textures / mobs / reach).
    ================================================================ */
 
+if (typeof THREE !== 'undefined') {
+
 /* ---------------------------------------------------------------
    0. CONFIG & GLOBAL STATE
    --------------------------------------------------------------- */
@@ -1643,15 +1645,22 @@ closeHelpBtn.addEventListener('click', () => helpModal.classList.add('hidden'));
    10. CAMERA FEED (fallback mode background + switching)
    --------------------------------------------------------------- */
 async function startCameraFeed() {
-  if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); }
   const constraints = { video: { facingMode: { ideal: currentFacingMode } }, audio: false };
-  videoStream = await navigator.mediaDevices.getUserMedia(constraints);
-  videoEl.srcObject = videoStream;
-  try { await videoEl.play(); } catch (e) { stopCameraFeed(); throw e; }
+  const nextStream = await navigator.mediaDevices.getUserMedia(constraints);
+  videoEl.srcObject = nextStream;
+  try { await videoEl.play(); }
+  catch (e) {
+    nextStream.getTracks().forEach(t => t.stop());
+    videoEl.srcObject = videoStream;
+    throw e;
+  }
+  if (videoStream) videoStream.getTracks().forEach(t => t.stop());
+  videoStream = nextStream;
   videoEl.classList.toggle('mirrored', currentFacingMode === 'user');
 }
 function stopCameraFeed() {
   if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; }
+  videoEl.srcObject = null;
 }
 
 cameraSwitchBtn.addEventListener('click', async () => {
@@ -2225,3 +2234,5 @@ createSettingsUI();
 setupPinchZoom();
 detectSupportNote();
 if (settings.useApiTextures) loadAllApiTextures();
+
+}

@@ -1,4 +1,4 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>VR Home</title>
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><link rel="icon" href="icon-192.png"><title>VR Home</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:system-ui,sans-serif;touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%}video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 #s{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0f1318;z-index:9;padding:16px;overflow:auto;box-sizing:border-box}
@@ -125,6 +125,8 @@ async function start(s){
   if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
    await DeviceOrientationEvent.requestPermission();
   }
+ }catch(e){}
+ try{
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Camera API unavailable in this browser');
   const st=await navigator.mediaDevices.getUserMedia({
    video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false
@@ -300,7 +302,7 @@ function loop(now){
  for(let e=0;e<eyes;e++){
   g.save();g.beginPath();g.rect(e*ew,0,ew,H);g.clip();g.translate(e*ew,0);
   g.drawImage(v,ox,oy,dw_,dh);
-  ui(ew,e===0,menuVis,mx,my);
+  ui(ew,true,menuVis,mx,my);
   if(msg){
    g.fillStyle='rgba(0,0,0,.55)';const fs=Math.round(Math.max(12,H*.038));
    g.font='600 '+fs+'px system-ui';g.textAlign='center';g.textBaseline='middle';
