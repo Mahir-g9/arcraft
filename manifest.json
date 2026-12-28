@@ -5,7 +5,7 @@
   "start_url": "./?apps",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#14101c",
   "theme_color": "#1a1410",
   "icons": [

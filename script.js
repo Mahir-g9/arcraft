@@ -44,7 +44,7 @@ const settings = {
 let currentARMode = null;     // 'xr' | 'fallback'
 let worldPlaced = false;
 let usingOrientationFallback = false;
-let orientationSupported = false;
+let orientationSupported = false, oriListenersAttached = false;
 let currentFacingMode = 'environment';
 let videoStream = null;
 let xrSession = null, xrHitTestSource = null, xrRefSpace = null, lastHitPose = null;
@@ -1647,7 +1647,7 @@ async function startCameraFeed() {
   const constraints = { video: { facingMode: { ideal: currentFacingMode } }, audio: false };
   videoStream = await navigator.mediaDevices.getUserMedia(constraints);
   videoEl.srcObject = videoStream;
-  await videoEl.play();
+  try { await videoEl.play(); } catch (e) { stopCameraFeed(); throw e; }
   videoEl.classList.toggle('mirrored', currentFacingMode === 'user');
 }
 function stopCameraFeed() {
@@ -1679,7 +1679,7 @@ function setCameraQuaternionFromOrientation(alpha, beta, gamma, screenAngle) {
 }
 
 function onDeviceOrientation(e) {
-  if (e.alpha == null) return;
+  if (e.alpha == null || e.beta == null || e.gamma == null) return;
   deviceAlpha = e.alpha; deviceBeta = e.beta; deviceGamma = e.gamma;
 }
 function onScreenOrientationChange() {
@@ -1753,12 +1753,18 @@ function beginFallbackTracking() {
       modeBanner.textContent = 'Limited fallback — drag to look around';
       return;
     }
-    window.addEventListener('deviceorientation', onDeviceOrientation);
-    window.addEventListener('orientationchange', onScreenOrientationChange);
+    if (!oriListenersAttached) {
+      window.addEventListener('deviceorientation', onDeviceOrientation);
+      window.addEventListener('orientationchange', onScreenOrientationChange);
+      if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', onScreenOrientationChange);
+      oriListenersAttached = true;
+    }
     onScreenOrientationChange();
     let gotEvent = false;
-    window.addEventListener('deviceorientation', () => { gotEvent = true; }, { once: true });
+    const onFirstOri = e => { if (e.alpha != null && e.beta != null && e.gamma != null) { gotEvent = true; window.removeEventListener('deviceorientation', onFirstOri); } };
+    window.addEventListener('deviceorientation', onFirstOri);
     setTimeout(() => {
+      window.removeEventListener('deviceorientation', onFirstOri);
       orientationSupported = gotEvent;
       if (gotEvent) {
         modeBanner.textContent = 'Fallback AR — tilt your device to look around';

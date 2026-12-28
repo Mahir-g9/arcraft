@@ -28,7 +28,7 @@
 .lc-back{align-self:flex-start;margin-bottom:6px;font-size:11px;padding:10px 14px}
 </style>
 <link rel="manifest" href="manifest.json" />
-<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 </head>
 <body>
@@ -265,7 +265,7 @@ var CSS=[
 '.wf-act{display:grid;grid-template-columns:2fr 1.3fr 1fr;gap:8px}',
 '#wf-toast{position:absolute;left:50%;top:44%;transform:translateX(-50%);background:var(--s2);border:1px solid var(--ln);padding:8px 14px;border-radius:6px;font-size:13px;opacity:0;pointer-events:none;text-align:center;max-width:80%}#wf-toast.show{opacity:1}',
 '.lc-app img[src^="data:"]{image-rendering:auto}',
-'body.wf-open #camera-feed,body.wf-open #three-canvas,body.wf-open #start-screen,body.wf-open .arc-settings-btn{display:none!important}'
+'body.wf-open #camera-feed,body.wf-open #three-canvas,body.wf-open #start-screen,body.wf-open #mc,body.wf-open .arc-settings-btn{display:none!important}'
 ].join('');
 
 function build(){
@@ -467,7 +467,7 @@ function drawMap(){
 
 /* ---------- tracking ---------- */
 function setQ(a,b,g,sa){eul.set(b,a,-g,'YXZ');S.q.setFromEuler(eul);S.q.multiply(q1);S.q.multiply(q0.setFromAxisAngle(zee,-sa));}
-function onOri(e){if(e.alpha==null)return;var r=Math.PI/180;S.oa=e.alpha*r;S.ob=e.beta*r;S.og=e.gamma*r;S.ook=true;}
+function onOri(e){if(e.alpha==null||e.beta==null||e.gamma==null)return;var r=Math.PI/180;S.oa=e.alpha*r;S.ob=e.beta*r;S.og=e.gamma*r;S.ook=true;}
 function onScr(){S.sAng=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*Math.PI/180;}
 function onMotion(e){
  var a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
@@ -589,7 +589,7 @@ async function startFallback(){
  }
  S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
  vid.srcObject=S.stream;await vid.play();vid.style.display='block';
- window.addEventListener('deviceorientation',onOri);window.addEventListener('devicemotion',onMotion);window.addEventListener('orientationchange',onScr);onScr();
+ window.addEventListener('deviceorientation',onOri);window.addEventListener('devicemotion',onMotion);window.addEventListener('orientationchange',onScr);if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener('change',onScr);onScr();
  renderer.xr.enabled=false;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
  S.mode='fb';S.floorY=-EYE;S.tracked=true;
  var g=S.gen;setTimeout(function(){if(g===S.gen&&!S.ook)toast('No motion-sensor data - position tracking unavailable');},2000);
@@ -614,7 +614,7 @@ function onXREnd(){
 function stopAll(){
  S.gen++;S.busy=false;
  if(renderer)renderer.setAnimationLoop(null);
- window.removeEventListener('deviceorientation',onOri);window.removeEventListener('devicemotion',onMotion);window.removeEventListener('orientationchange',onScr);
+ window.removeEventListener('deviceorientation',onOri);window.removeEventListener('devicemotion',onMotion);window.removeEventListener('orientationchange',onScr);if(screen.orientation&&screen.orientation.removeEventListener)screen.orientation.removeEventListener('change',onScr);
  if(S.stream){S.stream.getTracks().forEach(function(t){t.stop()});S.stream=null;}
  if(vid){vid.style.display='none';vid.srcObject=null;}
  var ss=S.sess;S.sess=null;if(ss){S.closing=true;try{ss.end();}catch(e){}}
@@ -1722,8 +1722,10 @@ function buildUI(){
 try{
  buildUI();
  var wasVisible=true;
- function sync(){var vis=!startScreen.classList.contains('hidden');$('mc').classList.toggle('show',vis);menu3d=vis;if(vis&&!wasVisible){endGame();go('main');}wasVisible=vis;}
+ function sync(){var vis=!startScreen.classList.contains('hidden'),lc=$('launcher'),covered=(lc&&!lc.classList.contains('hidden'))||document.body.classList.contains('wf-open');$('mc').classList.toggle('show',vis&&!document.body.classList.contains('wf-open'));menu3d=vis&&!covered;if(vis&&!wasVisible){endGame();go('main');}wasVisible=vis;}
  new MutationObserver(sync).observe(startScreen,{attributes:true,attributeFilter:['class']});
+ if($('launcher'))new MutationObserver(sync).observe($('launcher'),{attributes:true,attributeFilter:['class']});
+ new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
  applyCfg();restartAuto();loadFolderHandle();init3dMenu();loadBtnBg();refreshHud();sync();
  if(!cfg.onlineTex)setTimeout(revertAllToProceduralTextures,7000);
 }catch(err){
