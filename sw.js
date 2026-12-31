@@ -1,4 +1,4 @@
-const CACHE='arapps-v5';
+const CACHE='arapps-v6';
 const SHELL=[
  './','./index.html','./vr.html','./script.js','./style.css','./css/launcher.css','./css/vr.css',
  './js/launcher.js','./js/wifi-map.js','./js/minecraft-ui.js','./js/vr.js','./manifest.json','./icon-192.png','./icon-512.png',
