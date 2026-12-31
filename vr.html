@@ -1,6 +1,10 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="css/vr.css"><title>VR Home</title>
-</head><body>
+</head><body><pre id="log" onclick="this.hidden=true" hidden style="position:fixed;left:0;bottom:0;right:0;max-height:45%;overflow:auto;margin:0;padding:8px;background:#000d;color:#fca5a5;font-size:11px;white-space:pre-wrap;z-index:99"></pre><script>
+function vlog(m){var l=document.getElementById('log');l.hidden=false;l.textContent+=m+'\n'}
+addEventListener('error',function(e){vlog('Error: '+(e.message||'failed to load '+(e.target.src||'file')))},true);
+addEventListener('unhandledrejection',function(e){vlog('Error: '+(e.reason&&e.reason.message||e.reason))});
+</script>
 <video id="v" autoplay playsinline muted></video><canvas id="c"></canvas>
-<div id="s"><h2>VR Home v0.6</h2><button id="full">Whole screen (no VR box)</button><button id="split">VR box (two eyes)</button><button id="youtube">YouTube.com</button><div id="msg">Hold the phone sideways. Uses the back camera.</div></div>
+<div id="s"><h2>VR Home v0.7</h2><button id="full">Whole screen (no VR box)</button><button id="split">VR box (two eyes)</button><button id="youtube">YouTube.com</button><div id="msg">Hold the phone sideways. Uses the back camera.</div></div>
 <div id="loading" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><span id="loadtext"></span></div>
-<script type="module" src="js/vr.js?v=6"></script></body></html>
+<script type="module" src="js/vr.js?v=7"></script></body></html>

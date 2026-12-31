@@ -1,3 +1,5 @@
+self.addEventListener('install',()=>self.skipWaiting());
+self.addEventListener('fetch',e=>{if(/vr\.(html|js)/.test(e.request.url))e.respondWith(fetch(e.request,{cache:'no-store'}).catch(()=>caches.match(e.request,{ignoreSearch:true})))});
 const CACHE='arapps-v8';
 const SHELL=[
  './','./index.html','./vr.html','./script.js','./style.css','./css/launcher.css','./css/vr.css',

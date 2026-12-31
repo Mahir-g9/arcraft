@@ -52,8 +52,7 @@ function recenter(){homeDir=vNorm(qRot([0,0,-1],curQ));off=0}
 function setErr(m,ttl=4500){err=m;errAt=ttl?performance.now()+ttl:0}
 function setLoading(message){
  status=message;
- $('loadtext').textContent=message;
- $('loading').hidden=false;
+ vlog(message);
 }
 function clearLoading(){
  status='';
@@ -116,7 +115,7 @@ async function start(s){
   }
  }catch(e){}
  try{
-  $('msg').textContent='Starting camera...';
+  $('msg').textContent='Starting camera...';vlog('Asking for camera');setTimeout(()=>{if(!camReady())vlog('No camera picture after 8s. readyState='+v.readyState)},8000);
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Camera API unavailable in this browser');
   const get=o=>Promise.race([navigator.mediaDevices.getUserMedia(o),new Promise((_,no)=>setTimeout(()=>no(new Error('Camera did not answer, close other tabs and apps using it')),8000))]);
   let st;
