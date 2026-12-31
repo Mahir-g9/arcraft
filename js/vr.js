@@ -118,11 +118,12 @@ async function start(s){
  try{
   $('msg').textContent='Starting camera...';
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Camera API unavailable in this browser');
-  const st=await navigator.mediaDevices.getUserMedia({
-   video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false
-  });
-  v.srcObject=st;
-  await v.play();
+  const get=o=>Promise.race([navigator.mediaDevices.getUserMedia(o),new Promise((_,no)=>setTimeout(()=>no(new Error('Camera did not answer, close other tabs and apps using it')),8000))]);
+  let st;
+  try{st=await get({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}},audio:false})}
+  catch(e){st=await get({video:true,audio:false})}
+  v.muted=true;v.srcObject=st;
+  v.play().catch(()=>addEventListener('pointerdown',()=>v.play(),{once:true}));
  }catch(e){
   stopStream();
   clearLoading();
