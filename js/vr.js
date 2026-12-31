@@ -137,8 +137,8 @@ async function start(s){
  addEventListener('orientationchange',onScr);
  addEventListener('unhandledrejection',onUnhand);
  if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener('change',onScr);
- try{await document.documentElement.requestFullscreen()}catch(e){}
- try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}
+ try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}
+ 
  sAng=readScrAngle();
  setLoading('Starting VR view...');
  $('s').style.display='none';
